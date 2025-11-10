@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TimeTable</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+            background: #f4f5f7;
+            color: #172b4d;
+        }
+
+        #app {
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 左侧边栏 - 任务管理 */
+        .sidebar {
+            width: 300px;
+            background: white;
+            border-right: 1px solid #dfe1e6;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #dfe1e6;
+            background: #0052cc;
+            color: white;
+        }
+
+        .sidebar-header h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+
+        .add-task-form {
+            margin-top: 10px;
+        }
+
+        .add-task-form input {
+            width: 100%;
+            padding: 8px;
+            border: none;
+            border-radius: 3px;
+            margin-bottom: 8px;
+            background: rgba(255,255,255,0.9);
+        }
+
+        .add-task-form button {
+            width: 100%;
+            padding: 8px;
+            background: #0065ff;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .add-task-form button:hover {
+            background: #0747a6;
+        }
+
+        .task-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .task-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #f4f5f7;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: background 0.2s;
+            position: relative;
+        }
+
+        .task-item:hover {
+            background: #ebecf0;
+        }
+
+        .task-item h4 {
+            font-size: 14px;
+            margin-bottom: 4px;
+            color: #172b4d;
+        }
+
+        .task-item .delete-btn {
+            position: absolute;
+            right: 8px;
+            top: 8px;
+            background: #de350b;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .task-item:hover .delete-btn {
+            opacity: 1;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .top-bar {
+            background: white;
+            padding: 20px 30px;
+            border-bottom: 2px solid #dfe1e6;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .top-bar h1 {
+            font-size: 24px;
+            color: #172b4d;
+            margin-right: auto;
+        }
+
+        .date-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .date-selector input {
+            padding: 8px 12px;
+            border: 2px solid #dfe1e6;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+
+        .date-selector button {
+            padding: 8px 16px;
+            background: #0052cc;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .date-selector button:hover {
+            background: #0747a6;
+        }
+
+        /* 时间记录区域 */
+        .content-area {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .time-log-section {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+            background: #f4f5f7;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #172b4d;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .add-log-form {
+            background: white;
+            padding: 20px;
+            border-radius: 3px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #5e6c84;
+            text-transform: uppercase;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            padding: 8px 12px;
+            border: 2px solid #dfe1e6;
+            border-radius: 3px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #0052cc;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .btn-primary {
+            padding: 10px 20px;
+            background: #0052cc;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .btn-primary:hover {
+            background: #0747a6;
+        }
+
+        .time-entries {
+            background: white;
+            border-radius: 3px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .time-entry {
+            padding: 20px;
+            border-bottom: 1px solid #dfe1e6;
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            transition: background 0.2s;
+        }
+
+        .time-entry:hover {
+            background: #f4f5f7;
+        }
+
+        .time-entry:last-child {
+            border-bottom: none;
+        }
+
+        .entry-time {
+            font-weight: 600;
+            font-size: 16px;
+            color: #0052cc;
+            min-width: 60px;
+        }
+
+        .entry-content {
+            flex: 1;
+        }
+
+        .entry-task {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: #172b4d;
+        }
+
+        .entry-description {
+            font-size: 13px;
+            color: #5e6c84;
+            line-height: 1.5;
+        }
+
+        .entry-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-delete {
+            padding: 6px 12px;
+            background: #de350b;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .time-entry:hover .btn-delete {
+            opacity: 1;
+        }
+
+        .btn-delete:hover {
+            background: #bf2600;
+        }
+
+        .empty-state {
+            padding: 60px 20px;
+            text-align: center;
+            color: #5e6c84;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            opacity: 0.3;
+        }
+
+        /* 右侧汇总区 */
+        .summary-section {
+            width: 350px;
+            background: white;
+            border-left: 1px solid #dfe1e6;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .summary-header {
+            padding: 20px;
+            border-bottom: 1px solid #dfe1e6;
+            background: #f4f5f7;
+        }
+
+        .summary-header h3 {
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #172b4d;
+        }
+
+        .summary-total {
+            font-size: 32px;
+            font-weight: 700;
+            color: #0052cc;
+        }
+
+        .summary-total span {
+            font-size: 16px;
+            font-weight: 500;
+            color: #5e6c84;
+        }
+
+        .summary-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        .summary-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f4f5f7;
+            border-radius: 3px;
+            border-left: 4px solid #0052cc;
+        }
+
+        .summary-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .summary-task-name {
+            font-weight: 600;
+            font-size: 14px;
+            color: #172b4d;
+            flex: 1;
+        }
+
+        .summary-hours {
+            font-weight: 700;
+            font-size: 18px;
+            color: #0052cc;
+            margin-left: 10px;
+        }
+
+        .toggle-icon {
+            margin-left: 8px;
+            font-size: 12px;
+            color: #5e6c84;
+            transition: transform 0.2s;
+        }
+
+        .toggle-icon.expanded {
+            transform: rotate(180deg);
+        }
+
+        .summary-descriptions {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #dfe1e6;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .summary-descriptions.expanded {
+            max-height: 500px;
+        }
+
+        .description-item {
+            padding: 8px 0;
+            font-size: 13px;
+            color: #5e6c84;
+            line-height: 1.5;
+            border-bottom: 1px solid #ebecf0;
+        }
+
+        .description-item:last-child {
+            border-bottom: none;
+        }
+
+        .description-item::before {
+            content: "• ";
+            color: #0052cc;
+            font-weight: bold;
+        }
+
+        .message {
+            padding: 10px 15px;
+            border-radius: 3px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .message.success {
+            background: #e3fcef;
+            color: #006644;
+            border-left: 4px solid #00875a;
+        }
+
+        .message.error {
+            background: #ffebe6;
+            color: #bf2600;
+            border-left: 4px solid #de350b;
+        }
+
+        .no-tasks {
+            padding: 20px;
+            text-align: center;
+            color: #5e6c84;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 左侧边栏 - 任务管理 -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>📋 任务列表</h2>
+                <div class="add-task-form">
+                    <input
+                        v-model="newTask.name"
+                        type="text"
+                        placeholder="任务名称"
+                        @keyup.enter="createTask">
+                    <input
+                        v-model="newTask.description"
+                        type="text"
+                        placeholder="任务描述（可选）"
+                        @keyup.enter="createTask">
+                    <button @click="createTask">添加任务</button>
+                </div>
+                <div v-if="taskMessage" :class="'message ' + taskMessage.type" style="margin-top: 10px;">
+                    {{ taskMessage.text }}
+                </div>
+            </div>
+            <div class="task-list">
+                <div v-if="tasks.length === 0" class="no-tasks">
+                    暂无任务，请先添加任务
+                </div>
+                <div v-for="task in tasks" :key="task.id" class="task-item">
+                    <h4>{{ task.name }}</h4>
+                    <p v-if="task.description" style="font-size: 12px; color: #5e6c84;">
+                        {{ task.description }}
+                    </p>
+                    <button class="delete-btn" @click="deleteTask(task.id)">删除</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <!-- 顶部栏 -->
+            <div class="top-bar">
+                <h1>⏱️ 时间日志</h1>
+                <div class="date-selector">
+                    <label style="font-weight: 600; color: #5e6c84;">选择日期：</label>
+                    <input v-model="selectedDate" type="date">
+                    <button @click="loadDayData">查看</button>
+                </div>
+            </div>
+
+            <div class="content-area">
+                <!-- 时间记录区 -->
+                <div class="time-log-section">
+                    <div class="section-title">
+                        📝 {{ selectedDate }} 的时间记录
+                    </div>
+
+                    <!-- 添加时间记录表单 -->
+                    <div class="add-log-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>任务</label>
+                                <select v-model="newLog.task_id">
+                                    <option value="">选择任务</option>
+                                    <option v-for="task in tasks" :key="task.id" :value="task.id">
+                                        {{ task.name }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>时长（小时）</label>
+                                <input v-model.number="newLog.hours" type="number" min="0" max="24" step="0.5" placeholder="0.0">
+                            </div>
+                            <div class="form-group">
+                                <label>开始时间</label>
+                                <input v-model="newLog.start_time" type="time">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group full-width">
+                                <label>工作描述</label>
+                                <textarea v-model="newLog.description" placeholder="描述你做了什么..."></textarea>
+                            </div>
+                        </div>
+                        <div v-if="logMessage" :class="'message ' + logMessage.type">
+                            {{ logMessage.text }}
+                        </div>
+                        <div class="form-actions">
+                            <button class="btn-primary" @click="createTimeLog">添加记录</button>
+                        </div>
+                    </div>
+
+                    <!-- 时间记录列表 -->
+                    <div class="time-entries">
+                        <div v-if="todayLogs.length === 0" class="empty-state">
+                            <div class="empty-state-icon">📭</div>
+                            <div>这一天还没有时间记录</div>
+                        </div>
+                        <div v-for="log in todayLogs" :key="log.id" class="time-entry">
+                            <div class="entry-time">{{ formatTime(log) }}</div>
+                            <div class="entry-content">
+                                <div class="entry-task">{{ log.task.name }} - {{ log.hours }}h</div>
+                                <div class="entry-description" v-if="log.description">{{ log.description }}</div>
+                            </div>
+                            <div class="entry-actions">
+                                <button class="btn-delete" @click="deleteTimeLog(log.id)">删除</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧汇总区 -->
+                <div class="summary-section">
+                    <div class="summary-header">
+                        <h3>📊 当日汇总</h3>
+                        <div class="summary-total">
+                            {{ todayTotalHours }}<span>h</span>
+                        </div>
+                    </div>
+                    <div class="summary-list">
+                        <div v-if="todaySummary.length === 0" class="empty-state">
+                            <div>暂无汇总数据</div>
+                        </div>
+                        <div v-for="item in todaySummary" :key="item.task_id" class="summary-item">
+                            <div class="summary-item-header" @click="toggleSummaryItem(item.task_id)">
+                                <div class="summary-task-name">{{ item.task_name }}</div>
+                                <div class="summary-hours">{{ item.total_hours }}h</div>
+                                <span class="toggle-icon" :class="{expanded: item.expanded}">▼</span>
+                            </div>
+                            <div class="summary-descriptions" :class="{expanded: item.expanded}">
+                                <div v-for="(desc, idx) in item.descriptions" :key="idx" class="description-item">
+                                    {{ desc }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    apiUrl: 'http://localhost:8000',
+                    tasks: [],
+                    todayLogs: [],
+                    todaySummary: [],
+                    selectedDate: new Date().toISOString().split('T')[0],
+                    newTask: {
+                        name: '',
+                        description: ''
+                    },
+                    newLog: {
+                        task_id: '',
+                        hours: 0,
+                        start_time: '',
+                        description: ''
+                    },
+                    taskMessage: null,
+                    logMessage: null
+                };
+            },
+            computed: {
+                todayTotalHours() {
+                    return this.todaySummary.reduce((sum, item) => sum + item.total_hours, 0);
+                }
+            },
+            methods: {
+                async loadTasks() {
+                    try {
+                        const response = await axios.get(`${this.apiUrl}/tasks`);
+                        this.tasks = response.data;
+                    } catch (error) {
+                        console.error('加载任务失败:', error);
+                    }
+                },
+                async createTask() {
+                    if (!this.newTask.name.trim()) {
+                        this.taskMessage = { type: 'error', text: '请输入任务名称' };
+                        return;
+                    }
+                    try {
+                        await axios.post(`${this.apiUrl}/tasks`, this.newTask);
+                        this.taskMessage = { type: 'success', text: '任务添加成功' };
+                        this.newTask = { name: '', description: '' };
+                        await this.loadTasks();
+                        setTimeout(() => this.taskMessage = null, 3000);
+                    } catch (error) {
+                        this.taskMessage = { type: 'error', text: '添加任务失败：' + (error.response?.data?.detail || error.message) };
+                    }
+                },
+                async deleteTask(taskId) {
+                    if (!confirm('确定要删除这个任务吗？关联的时间记录也会被删除。')) return;
+                    try {
+                        await axios.delete(`${this.apiUrl}/tasks/${taskId}`);
+                        await this.loadTasks();
+                        await this.loadDayData();
+                    } catch (error) {
+                        alert('删除任务失败：' + (error.response?.data?.detail || error.message));
+                    }
+                },
+                async loadDayData() {
+                    await this.loadDayLogs();
+                    await this.loadDaySummary();
+                },
+                async loadDayLogs() {
+                    try {
+                        const response = await axios.get(`${this.apiUrl}/time-logs`, {
+                            params: {
+                                start_date: this.selectedDate,
+                                end_date: this.selectedDate
+                            }
+                        });
+                        // 按创建时间排序（从早到晚）
+                        this.todayLogs = response.data.sort((a, b) =>
+                            new Date(a.created_at) - new Date(b.created_at)
+                        );
+                    } catch (error) {
+                        console.error('加载时间记录失败:', error);
+                    }
+                },
+                async loadDaySummary() {
+                    try {
+                        const response = await axios.get(`${this.apiUrl}/summary`, {
+                            params: {
+                                start_date: this.selectedDate,
+                                end_date: this.selectedDate
+                            }
+                        });
+
+                        // 获取每个任务的描述
+                        const summaryWithDescriptions = await Promise.all(
+                            response.data.map(async (item) => {
+                                const logs = await axios.get(`${this.apiUrl}/time-logs`, {
+                                    params: {
+                                        start_date: this.selectedDate,
+                                        end_date: this.selectedDate,
+                                        task_id: item.task_id
+                                    }
+                                });
+                                return {
+                                    ...item,
+                                    descriptions: logs.data
+                                        .filter(log => log.description && log.description.trim())
+                                        .map(log => log.description),
+                                    expanded: false
+                                };
+                            })
+                        );
+
+                        this.todaySummary = summaryWithDescriptions;
+                    } catch (error) {
+                        console.error('加载汇总失败:', error);
+                    }
+                },
+                async createTimeLog() {
+                    if (!this.newLog.task_id) {
+                        this.logMessage = { type: 'error', text: '请选择任务' };
+                        return;
+                    }
+                    if (this.newLog.hours <= 0 || this.newLog.hours > 24) {
+                        this.logMessage = { type: 'error', text: '小时数必须在0-24之间' };
+                        return;
+                    }
+                    try {
+                        await axios.post(`${this.apiUrl}/time-logs`, {
+                            task_id: this.newLog.task_id,
+                            log_date: this.selectedDate,
+                            hours: this.newLog.hours,
+                            description: this.newLog.description
+                        });
+                        this.logMessage = { type: 'success', text: '时间记录添加成功' };
+                        this.newLog = {
+                            task_id: '',
+                            hours: 0,
+                            start_time: '',
+                            description: ''
+                        };
+                        await this.loadDayData();
+                        setTimeout(() => this.logMessage = null, 3000);
+                    } catch (error) {
+                        this.logMessage = { type: 'error', text: '添加时间记录失败：' + (error.response?.data?.detail || error.message) };
+                    }
+                },
+                async deleteTimeLog(logId) {
+                    if (!confirm('确定要删除这条时间记录吗？')) return;
+                    try {
+                        await axios.delete(`${this.apiUrl}/time-logs/${logId}`);
+                        await this.loadDayData();
+                    } catch (error) {
+                        alert('删除时间记录失败：' + (error.response?.data?.detail || error.message));
+                    }
+                },
+                formatTime(log) {
+                    // 如果有开始时间就用开始时间，否则用创建时间
+                    const time = new Date(log.created_at);
+                    return time.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+                },
+                toggleSummaryItem(taskId) {
+                    const item = this.todaySummary.find(i => i.task_id === taskId);
+                    if (item) {
+                        item.expanded = !item.expanded;
+                    }
+                }
+            },
+            mounted() {
+                this.loadTasks();
+                this.loadDayData();
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
